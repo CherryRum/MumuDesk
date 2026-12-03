@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run as your normal user. sudo validates the two commands and installs the rule.
+# Optional command-line entry point using the same system dialog as the app.
 set -euo pipefail
 uid=$(/usr/bin/id -u)
 if [ "$uid" -eq 0 ]; then
@@ -12,9 +12,5 @@ if [ "${1:-}" = "--remove" ]; then
     echo "已撤销 MumuDesk 合盖授权。"
     exit
 fi
-temp=$(/usr/bin/mktemp)
-trap '/bin/rm -f "$temp"' EXIT
-printf '#%s ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1\n' "$uid" > "$temp"
-/usr/sbin/visudo -cf "$temp"
-/usr/bin/sudo /usr/bin/install -o root -g wheel -m 0440 "$temp" "$rule"
-echo "已授权。现在可以点击菜单栏图标切换合盖状态。"
+cd "$(dirname "$0")"
+exec /usr/bin/osascript ./authorize-sleep.applescript

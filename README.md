@@ -2,7 +2,7 @@
 
 一个中文 macOS 菜单栏工具。点咖啡杯控制 MacBook 合盖后是否继续运行，按 **⌃⌥V** 找回最近复制的文字、链接、图片和文件。
 
-[下载 v0.1.0 · Apple Silicon](https://github.com/CherryRum/MumuDesk/releases/download/v0.1.0/MumuDesk-0.1.0-arm64.dmg) · [所有版本与校验文件](https://github.com/CherryRum/MumuDesk/releases)
+[下载 v0.1.1 · Apple Silicon](https://github.com/CherryRum/MumuDesk/releases/download/v0.1.1/MumuDesk-0.1.1-arm64.dmg) · [所有版本与校验文件](https://github.com/CherryRum/MumuDesk/releases)
 
 ## 安装
 
@@ -12,7 +12,7 @@
 
 左键点咖啡杯切换。实心表示开启合盖继续运行，空心表示允许正常休眠。右键或按住 Control 点图标打开菜单。
 
-首次使用合盖开关时，点“复制授权命令”，粘到终端执行并输入管理员密码，再点一次咖啡杯。脚本安装一条当前用户专用的 sudoers 规则，只允许以 root 身份执行以下两个命令。剪贴板可以独立使用。
+首次点击咖啡杯时，macOS 会弹出系统授权框。在框内输入管理员密码并确认，MumuDesk 会完成本次切换。取消后可随时再点。密码由 macOS 处理，已有授权的账户可以直接切换。授权过程安装一条当前用户专用的 sudoers 规则，只允许以 root 身份执行以下两个命令。剪贴板可以独立使用。
 
 ```sh
 /usr/bin/pmset -a disablesleep 1
@@ -32,7 +32,7 @@
 
 ## 本机实测
 
-macOS 15.7.5，Apple Silicon，优化构建。安装版开启剪贴板记录、菜单关闭时，`footprint` 报告的物理内存占用约 **12.0 MiB**。10 秒内每 2 秒用 `ps` 采样，6 个空闲 CPU 读数均为 **0.0%**。
+v0.1.0 在 macOS 15.7.5、Apple Silicon 上的优化构建测量结果如下。安装版开启剪贴板记录、菜单关闭时，`footprint` 报告的物理内存占用约 **12.0 MiB**。10 秒内每 2 秒用 `ps` 采样，6 个空闲 CPU 读数均为 **0.0%**。
 
 另用独立测试进程和命名剪贴板创建 20 条 640 × 400 PNG 记录。打开面板前、浏览图片时、选择图片关闭面板后的 footprint 分别为 **10.9、27.2、26.7 MiB**。这是一次样本，两个进程的基线分别测量。
 

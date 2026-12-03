@@ -1,5 +1,16 @@
 import AppKit
 
+enum PowerAuthorizationError: LocalizedError {
+    case required, cancelled
+
+    var errorDescription: String? {
+        switch self {
+        case .required: return "当前账户缺少更改合盖休眠的权限。"
+        case .cancelled: return "已取消授权。"
+        }
+    }
+}
+
 struct PowerControl {
     var read: () throws -> Bool
     var write: (Bool) throws -> Void
@@ -14,9 +25,26 @@ struct PowerControl {
         }
         return value == "1"
     }, write: { enabled in
-        let (ok, _) = try run("/usr/bin/sudo", ["-n", "/usr/bin/pmset", "-a", "disablesleep", enabled ? "1" : "0"])
-        guard ok else { throw DeskError.message("更改合盖设置需要管理员授权。") }
+        let (ok, diagnostic) = try run("/usr/bin/sudo", ["-n", "/usr/bin/pmset", "-a", "disablesleep", enabled ? "1" : "0"])
+        if !ok {
+            if diagnostic.hasPrefix("sudo:") || diagnostic.hasPrefix("Sorry, user ") {
+                throw PowerAuthorizationError.required
+            }
+            throw DeskError.message("系统未能更改合盖休眠设置。")
+        }
     })
+
+    static func authorize() throws {
+        guard let script = Bundle.main.url(forResource: "authorize-sleep", withExtension: "applescript") else {
+            throw DeskError.message("应用缺少授权组件，请重新安装 MumuDesk。")
+        }
+        let (ok, output) = try run("/usr/bin/osascript", [script.path])
+        switch (ok, output.trimmingCharacters(in: .whitespacesAndNewlines)) {
+        case (true, "authorized"): return
+        case (true, "cancelled"): throw PowerAuthorizationError.cancelled
+        default: throw DeskError.message("系统未能完成授权。请使用本机管理员账户重试。")
+        }
+    }
 
     private static func run(_ path: String, _ args: [String]) throws -> (Bool, String) {
         let task = Process()
@@ -24,7 +52,14 @@ struct PowerControl {
         task.arguments = args
         let pipe = Pipe()
         task.standardOutput = pipe
-        task.standardError = FileHandle.nullDevice
+        if path == "/usr/bin/sudo" {
+            var environment = ProcessInfo.processInfo.environment
+            environment["LC_ALL"] = "C"
+            task.environment = environment
+            task.standardError = pipe
+        } else {
+            task.standardError = FileHandle.nullDevice
+        }
         try task.run()
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         task.waitUntilExit()
@@ -42,21 +77,32 @@ final class SleepSession {
         self.prefs = prefs
     }
 
-    func toggle() throws {
+    func toggle(authorize: (() throws -> Void)? = nil) throws {
         let wasOn = try control.read()
         // The flag can be changed in Terminal or by another utility.
         if let original = prefs.object(forKey: rollbackKey) as? Bool, original == wasOn {
             prefs.removeObject(forKey: rollbackKey)
         }
+        do {
+            try write(target: !wasOn, original: wasOn)
+        } catch PowerAuthorizationError.required {
+            guard let authorize else { throw PowerAuthorizationError.required }
+            try authorize()
+            // Another app may have fulfilled this request while the dialog was open.
+            if try control.read() == wasOn { try write(target: !wasOn, original: wasOn) }
+        }
+    }
+
+    private func write(target: Bool, original: Bool) throws {
         let oldBaseline = prefs.object(forKey: rollbackKey) as? Bool
-        let baseline = oldBaseline ?? wasOn
+        let baseline = oldBaseline ?? original
         prefs.set(baseline, forKey: rollbackKey)
-        do { try control.write(!wasOn) } catch {
+        do { try control.write(target) } catch {
             if oldBaseline == nil { prefs.removeObject(forKey: rollbackKey) }
             throw error
         }
-        guard try control.read() == !wasOn else { throw DeskError.message("系统未确认合盖设置已更改。") }
-        if !wasOn == baseline { prefs.removeObject(forKey: rollbackKey) }
+        guard try control.read() == target else { throw DeskError.message("系统未确认合盖设置已更改。") }
+        if target == baseline { prefs.removeObject(forKey: rollbackKey) }
     }
 
     // Persist the original state so the next launch can also repair an interrupted session.

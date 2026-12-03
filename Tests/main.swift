@@ -119,7 +119,7 @@ func test(in dir: URL, board: NSPasteboard) throws {
     var actual = false
     var refused = false
     let control = PowerControl(read: { actual }, write: {
-        if refused { throw DeskError.message("模拟拒绝") }
+        if refused { throw PowerAuthorizationError.required }
         actual = $0
     })
     let session = SleepSession(control: control, prefs: prefs)
@@ -136,6 +136,23 @@ func test(in dir: URL, board: NSPasteboard) throws {
     do { try session.toggle() } catch { /* Expected denial. */ }
     try check(actual, "权限拒绝不改变状态")
     try session.restore()
+    var prompts = 0
+    do {
+        try session.toggle {
+            prompts += 1
+            throw PowerAuthorizationError.cancelled
+        }
+        throw DeskError.message("预期取消授权")
+    } catch PowerAuthorizationError.cancelled {}
+    try check(actual && prompts == 1, "取消一次性授权时保留原值")
+    try session.toggle { prompts += 1; refused = false }
+    try check(!actual && prompts == 2, "授权后完成同一次点击")
+    try session.toggle { prompts += 1 }
+    try check(actual && prompts == 2, "已授权账户直接切换")
+    refused = true
+    try session.toggle { actual = false; refused = false }
+    try session.restore()
+    try check(!actual, "等待系统授权期间尊重外部切换")
     print("PASS 合盖会话原值、拒绝和中断恢复；本机 pmset 只读状态 \(try PowerControl.system.read())")
 
     let binding = Shortcut(key: 23, modifiers: controlKey | optionKey | cmdKey | shiftKey)

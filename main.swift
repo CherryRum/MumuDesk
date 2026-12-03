@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var recording: Bool { !prefs.bool(forKey: "paused") }
     private var shortcut: Shortcut { Shortcut(key: prefs.integer(forKey: "key"), modifiers: prefs.integer(forKey: "modifiers")) }
     private var lastError: String?
+    private var switchingSleep = false
 
     func applicationDidFinishLaunching(_ note: Notification) {
         prefs.register(defaults: ["days": 7, "key": Shortcut.standard.key, "modifiers": Shortcut.standard.modifiers])
@@ -152,21 +153,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func toggleSleep() {
-        do { try sleep.toggle() }
-        catch {
-            let alert = NSAlert()
-            alert.messageText = "未能切换合盖设置"
-            alert.informativeText = error.localizedDescription + "\n首次使用请在终端运行授权脚本，输入管理员密码后再点开关。授权只允许 pmset 切换休眠。"
-            alert.addButton(withTitle: "复制授权命令")
-            alert.addButton(withTitle: "取消")
-            NSApp.activate(ignoringOtherApps: true)
-            if alert.runModal() == .alertFirstButtonReturn,
-               let script = Bundle.main.url(forResource: "setup-permissions", withExtension: "sh") {
-                let escaped = script.path.replacingOccurrences(of: "'", with: "'\\''")
-                try? clipboard.restore(Clip(kind: .text, label: "/bin/bash '\(escaped)'"))
+        guard !switchingSleep else { return }
+        switchingSleep = true
+        DispatchQueue.global(qos: .userInitiated).async { [self] in
+            let result = Result { try sleep.toggle(authorize: PowerControl.authorize) }
+            DispatchQueue.main.async { [self] in
+                switchingSleep = false
+                refreshIcon()
+                if case .failure(let error) = result {
+                    if case PowerAuthorizationError.cancelled = error { return }
+                    let alert = NSAlert()
+                    alert.messageText = "未能切换合盖设置"
+                    alert.informativeText = error.localizedDescription
+                    alert.addButton(withTitle: "好")
+                    NSApp.activate(ignoringOtherApps: true)
+                    alert.runModal()
+                }
             }
         }
-        refreshIcon()
     }
 
     @objc private func showError() {
@@ -181,6 +185,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func quit() { NSApp.terminate(nil) }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard !switchingSleep else { return .terminateCancel }
         do { try sleep.restore() }
         catch {
             let alert = NSAlert()
