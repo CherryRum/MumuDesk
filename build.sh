@@ -1,18 +1,11 @@
 #!/bin/bash
-# Builds LidAwake.app and installs it into ~/Applications.
-set -e
+set -euo pipefail
 cd "$(dirname "$0")"
-
-APP="$HOME/Applications/LidAwake.app"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp Info.plist "$APP/Contents/Info.plist"
-cp main.swift "$APP/Contents/Resources/main.swift"
-cp setup-permissions.sh "$APP/Contents/Resources/setup-permissions.sh"
-cp assets/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
-
-swiftc -O -o "$APP/Contents/MacOS/LidAwake" main.swift \
-    -F /System/Library/PrivateFrameworks -framework DisplayServices
-
-codesign --force --sign - "$APP"
-echo "Built and installed: $APP"
-echo "Launch it with: open \"$APP\""
+app="build/MumuDesk.app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp Info.plist "$app/Contents/"
+cp assets/AppIcon.icns setup-permissions.sh LICENSE "$app/Contents/Resources/"
+swiftc -O -target "$(uname -m)-apple-macos13.0" main.swift Sources/*.swift -o "$app/Contents/MacOS/MumuDesk"
+codesign --force --sign - "$app"
+codesign --verify --strict "$app"
+echo "已构建 $app"

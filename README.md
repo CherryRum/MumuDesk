@@ -1,130 +1,56 @@
-<div align="center">
+# MumuDesk
 
-# ☕ LidAwake
+一个中文 macOS 菜单栏工具。点咖啡杯控制 MacBook 合盖后是否继续运行，按 **⌃⌥V** 找回最近复制的文字、链接、图片和文件。
 
-**Keep your Mac awake with the lid closed. One click from the menu bar.**
+[下载 v0.1.0 · Apple Silicon](https://github.com/CherryRum/MumuDesk/releases/download/v0.1.0/MumuDesk-0.1.0-arm64.dmg) · [所有版本与校验文件](https://github.com/CherryRum/MumuDesk/releases)
 
-[![Platform](https://img.shields.io/badge/platform-macOS%2013%2B-blue)](#requirements)
-[![Language](https://img.shields.io/badge/language-Swift-F05138?logo=swift&logoColor=white)](main.swift)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](#contributing)
+## 安装
 
-**[lidawake website ↗](https://deezeddd.github.io/LidAwake-Mac/)**
+支持 macOS 13 及以上。首版安装包为 arm64，在 macOS 15.7.5 上验证。打开 DMG，将 MumuDesk 拖入“应用程序”并启动，图标出现在右上角。此版使用本地临时签名，未经 Apple 公证。首次启动若被系统拦截，核对下载来源后，可在“系统设置 → 隐私与安全性”中选择“仍要打开”，也可以从源码构建。
 
-*A native macOS menu bar utility with no Dock icon, no Electron, no background daemons,<br>and an entire codebase you can read in one sitting.*
+## 合盖
 
-<img src="assets/screenshot.png" width="560" alt="LidAwake menu open in the macOS menu bar, with the filled coffee cup icon and the Keep Awake When Lid Is Closed item checked">
+左键点咖啡杯切换。实心表示开启合盖继续运行，空心表示允许正常休眠。右键或按住 Control 点图标打开菜单。
 
-</div>
+首次使用合盖开关时，点“复制授权命令”，粘到终端执行并输入管理员密码，再点一次咖啡杯。脚本安装一条当前用户专用的 sudoers 规则，只允许以 root 身份执行以下两个命令。剪贴板可以独立使用。
 
----
-
-## Why LidAwake?
-
-macOS only keeps running with the lid closed when an external display is attached (clamshell mode). If you want to close the lid while a build finishes, a server runs, or music plays, your options are third-party apps or remembering `pmset` incantations. LidAwake wraps the official Apple power-management flag in a one-click menu bar toggle, and adds one thing nothing else does: it remembers your display brightness across every lid close and reopen.
-
-## Features
-
-- ☕ **One-click toggle**: a coffee cup in the menu bar. Outline cup means normal sleep, filled cup means the Mac keeps running with the lid closed.
-- 🔆 **Brightness memory**: on lid close, your current brightness is saved and the panel is set to zero. On reopen, it is restored to the exact level you had. Works around regular display sleep too.
-- 🔁 **Always truthful**: the icon reflects the real system state every time the menu opens, even if you changed the setting from the terminal.
-- 🚀 **Start at Login**: one menu item, implemented with Apple's `SMAppService`.
-- 🪶 **Native and tiny**: AppKit, SF Symbols, standard dialogs. Adapts to light and dark mode. A few MB of RAM.
-- 📜 **Audit trail**: every lid and brightness event is logged to `~/Library/Logs/LidAwake.log`.
-
-## Installation
-
-### Requirements
-
-- macOS 13 Ventura or newer (developed and tested on macOS 26)
-- Xcode or the Xcode Command Line Tools (`xcode-select --install`)
-
-### Quick install (one line)
-
-```shell
-curl -fsSL https://raw.githubusercontent.com/deezeddd/LidAwake-Mac/main/install.sh | bash
+```sh
+/usr/bin/pmset -a disablesleep 1
+/usr/bin/pmset -a disablesleep 0
 ```
 
-This downloads the source, builds it locally in a few seconds, and installs `~/Applications/LidAwake.app`. Because the app is compiled on your own machine, there is no unsigned binary for Gatekeeper to complain about, and you can read every line of what you just ran, [including the installer](install.sh).
+这是全局电源设置，电池供电也会生效。收进包前请关掉开关。正常退出会恢复本应用首次切换前的状态。如果应用被强制退出，系统可能继续保持清醒，下次启动时会尝试恢复。可用 `pmset -g` 查看 `SleepDisabled`，也可用 `sudo pmset -a disablesleep 0` 手动恢复正常休眠。
 
-### Or build from a clone
+## 剪贴板
 
-```shell
-git clone https://github.com/deezeddd/LidAwake-Mac.git
-cd LidAwake-Mac
-./build.sh              # compiles and installs ~/Applications/LidAwake.app
-./setup-permissions.sh  # one-time rule so the toggle needs no password
-open ~/Applications/LidAwake.app
+- **打开与粘贴**。按 Control + Option + V，输入关键字，使用方向键选择，按回车或双击。需要直接粘贴时，在“设置 → 授权直接粘贴”中开启辅助功能。未授权时，选中的内容会复制回系统剪贴板，回原应用按 ⌘V 即可。
+- **记录与保留**。启动后记录新复制的内容，默认保留 7 天，可改为 1–90 天。缩短期限会立即触发清理。启动、唤醒、打开历史和运行期间每小时也会清理。菜单支持暂停和清空，历史面板支持删除单条。
+- **图片与文件**。图片保存在数据库中，打开历史时按需生成缩略图。使用 PixPin 时请选择“复制”，或启用其“贴图并复制到剪贴板”选项。文件和文件夹只存路径，可一次找回多个文件。原件移动或删除后会提示重新复制。支持 PNG、TIFF、JPEG 和 GIF，单条图像或纯文本上限为 32 MiB。
+- **快捷键与启动**。右键 → 设置，可调整保留天数、快捷键和登录启动。新快捷键被占用时会提示，原快捷键继续可用。
+
+历史仅存于当前用户的 `~/Library/Application Support/MumuDesk/History.sqlite3`。程序跳过标记为敏感或临时的剪贴板内容。普通应用复制的未标记密码会按普通文本处理，需要时可先暂停记录。应用每约半秒检查系统剪贴板的变化计数，内容改变才读取，极短时间内的多次复制可能仅记录最后一次。
+
+## 本机实测
+
+macOS 15.7.5，Apple Silicon，优化构建。安装版开启剪贴板记录、菜单关闭时，`footprint` 报告的物理内存占用约 **12.0 MiB**。10 秒内每 2 秒用 `ps` 采样，6 个空闲 CPU 读数均为 **0.0%**。
+
+另用独立测试进程和命名剪贴板创建 20 条 640 × 400 PNG 记录。打开面板前、浏览图片时、选择图片关闭面板后的 footprint 分别为 **10.9、27.2、26.7 MiB**。这是一次样本，两个进程的基线分别测量。
+
+自动化验证覆盖中文和链接、多文件 URL、PNG 与临时文件 URL 共存、图片从历史面板回贴、敏感类型、暂停和恢复、保留期、重启持久化、分页和快捷键冲突。合盖部分验证了真实系统状态读取、中文授权入口，以及模拟控制器的开关与恢复。实际合盖／开盖及授权后的跨应用自动粘贴需真机交互复核。本机 PixPin 3.6.6.0 的可选命令行测试未生成截图。PNG 回贴使用生成的图片验证。
+
+## 从源码构建
+
+需要 macOS 和 Xcode Command Line Tools。
+
+```sh
+git clone https://github.com/CherryRum/MumuDesk.git
+cd MumuDesk
+./test.sh
+./install.sh
 ```
 
-> [!NOTE]
-> `setup-permissions.sh` installs a sudoers rule scoped to exactly two commands, `pmset -a disablesleep 1` and `pmset -a disablesleep 0`, for your user only. It is validated with `visudo` before being installed. If you skip this step, the app shows a dialog with the command whenever you try to toggle.
+`./build.sh` 生成当前架构的应用，`./install.sh` 安装到当前用户的“应用程序”并启动。运行 `./test.sh --benchmark` 可用独立剪贴板重现图片面板测试。已启动 PixPin 的机器还可用 `./test.sh --pixpin` 测试截取测试色块。运行 `./package.sh` 生成 DMG 和 SHA-256 校验文件。
 
-## Usage
+卸载时先退出应用。若曾启用合盖授权，在删除应用前运行其 `Contents/Resources/setup-permissions.sh --remove`。可在退出前通过菜单清空历史，或退出后自行移除上述 MumuDesk 数据目录。
 
-| Menu item | What it does |
-| --- | --- |
-| **Keep Awake When Lid Is Closed** | Toggles lid-awake mode. Checkmark and filled cup when active. |
-| **Start at Login** | Registers or unregisters the app as a login item. |
-| **Quit Lid Awake** | Quits the app. The sleep setting stays however you left it. |
-
-> [!WARNING]
-> While the toggle is ON, the Mac will not sleep for **any** reason, including on battery inside a bag. Toggle it off before you pack up. The filled cup is your reminder. A lid-closed laptop also dissipates heat worse, so AC power is best.
-
-## How it works
-
-| Piece | Mechanism |
-| --- | --- |
-| Sleep toggle | Apple's supported `pmset disablesleep` flag, flipped via `sudo -n`. No kernel extensions, no SIP changes, no hacks. |
-| Lid detection | Closing the lid does not fire a display-sleep notification; macOS disconnects the built-in display entirely. LidAwake polls the `AppleClamshellState` property of `IOPMrootDomain` every 2 seconds to catch lid transitions reliably. |
-| Brightness | The private `DisplayServices` framework (`DisplayServicesGetBrightness` / `SetBrightness`), the same API used by [MonitorControl](https://github.com/MonitorControl/MonitorControl). The saved level lives in `UserDefaults` with a no-overwrite guard, so a crash between close and open never loses your original brightness. |
-
-## FAQ
-
-**Is this dangerous?**
-No. `disablesleep` is an official power-management flag and is fully reversed by toggling off (or `sudo pmset -a disablesleep 0`). The app itself runs unprivileged. The only real caution is behavioral: see the warning above about bags and batteries.
-
-**Why does it need a sudoers rule?**
-`pmset disablesleep` requires root. The rule lets exactly those two commands run without a password prompt, so the toggle is one click instead of a password dialog every time. Nothing else gains elevated rights.
-
-**Could a macOS update break it?**
-The sleep toggle uses only supported interfaces. The brightness feature relies on a private framework, so a future macOS release could break that part; the toggle would be unaffected.
-
-**Why is there no Dock icon?**
-By design. LidAwake is a background menu bar utility (`LSUIElement`), the same convention Amphetamine and MonitorControl follow: it has no windows, so the coffee cup in the menu bar is its whole interface and the Dock stays uncluttered.
-
-**Can I still launch it from the Dock?**
-Yes. Open `~/Applications` in Finder and drag `LidAwake.app` to the right side of the Dock (near the Trash). Clicking it launches the app if it is not already running. Note that as a background app it never shows the Dock's "running" indicator dot. If you prefer never thinking about launching at all, just enable **Start at Login** from the menu instead.
-
-**Why not Amphetamine or KeepingYouAwake?**
-Both are great. KeepingYouAwake (based on `caffeinate`) intentionally does not support closed-lid operation. Amphetamine does, but this project started the day the App Store refused to install it. Two hundred lines of Swift later, this exists, and it also restores your brightness.
-
-## Uninstall
-
-```shell
-sudo pmset -a disablesleep 0
-sudo rm /etc/sudoers.d/lid-awake
-rm -rf ~/Applications/LidAwake.app
-rm -f ~/Library/Logs/LidAwake.log
-```
-
-No other traces are left on the system.
-
-## Contributing
-
-Issues and pull requests are welcome. The whole app lives in [`main.swift`](main.swift); `build.sh` gives you a compile-install-run loop in a few seconds. Please keep changes native (AppKit, no dependencies) and update the README when behavior changes.
-
-## License
-
-LidAwake is free and open source software, released under the [MIT License](LICENSE).
-Copyright (c) 2026 Vedant Maurya.
-
----
-
-<div align="center">
-
-Built by [Vedant Maurya](https://github.com/deezeddd) · Follow me on X: [@deezedddd](https://x.com/deezedddd)
-
-If LidAwake keeps your build alive, a ⭐ is appreciated!
-
-</div>
+基于 Vedant Maurya 的 [LidAwake-Mac](https://github.com/deezeddd/LidAwake-Mac) 独立开发，保留上游 Git 历史和 MIT 署名。详见 [LICENSE](LICENSE)。
